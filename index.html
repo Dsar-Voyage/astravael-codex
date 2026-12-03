@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore Astravael and discover the world of Nexara in the official universe codex and player guide.">
+  <title>Astravael Codex</title>
+  <link rel="icon" href="sigil.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="archive.js"></script>
+  <script defer src="astrolabe.js"></script>
+  <script defer src="codex.js"></script>
+  <script defer src="map.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main" data-focus="main">Skip to content</a>
+  <svg xmlns="http://www.w3.org/2000/svg" class="svg-library" aria-hidden="true">
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.4"/><path d="m16 16 4 4"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m10 7 5 5-5 5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M5.3 8a8 8 0 1 1-.6 7m0-11v5h5"/></symbol>
+  </svg>
+  <header class="masthead" id="top">
+    <div class="masthead-inner">
+      <a class="brand" href="#/" aria-label="Astravael Codex home">
+        <svg class="brand-sigil" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="16"/><circle cx="24" cy="24" r="12"/><path d="M24 1v46M1 24h46"/><path d="M24 10q1 12 14 14-13 2-14 14-1-12-14-14 13-2 14-14Z"/></svg>
+        <span class="brand-name"><b>Astravael</b><small>CODEX</small></span>
+      </a>
+      <nav class="primary-nav" aria-label="Main navigation">
+        <a href="#/" data-nav="home">Home</a>
+        <a href="#/universe" data-nav="universe">Universe</a>
+        <a href="#/nexara" data-nav="nexara">Nexara</a>
+        <a href="#/nexara/guide" data-nav="guide">Play Guide</a>
+      </nav>
+      <div class="rail-path"><span></span></div>
+      <div class="header-actions">
+        <div class="world-switcher">
+          <button class="switch-button" type="button" id="world-switch" aria-expanded="false" aria-controls="world-menu">Worlds <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+          <div id="world-menu" class="world-menu" hidden></div>
+        </div>
+        <button type="button" class="search-button" data-search aria-label="Search the Codex"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span>Search</span><kbd id="shortcut">Ctrl K</kbd></button>
+        <button class="mobile-button icon-button" type="button" data-menu aria-label="Open navigation"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <div id="world-nav"></div>
+  <main id="main" tabindex="-1" aria-busy="true">
+    <div class="initial-loading" role="status"><span class="spinner"></span> Opening the Codex…</div>
+  </main>
+  <footer class="footer">
+    <div class="shell footer-inner">
+      <div>
+        <a href="#/" class="footer-brand"><svg class="engraved-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0q1 10 12 12-11 2-12 12-1-10-12-12 11-2 12-12Z"/></svg> Astravael Codex</a>
+        <p class="footer-note">Astravael and Astravael: Nexara are original works by Dsar. Built for players of the Voyage world Astravael: Nexara.</p>
+      </div>
+      <nav aria-label="Footer"><a href="#/universe">Universe</a><a href="#/nexara">Nexara</a><a href="#/nexara/guide">Play Guide</a></nav>
+    </div>
+  </footer>
+  <dialog id="locked-dialog" class="locked-dialog" aria-labelledby="locked-name">
+    <form method="dialog"><button type="submit" class="icon-button dialog-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></form>
+    <div id="dialog-seal"></div>
+    <h2 id="locked-name"></h2>
+    <p class="mono gold">Sealed · Coming soon</p>
+  </dialog>
+  <dialog id="search-dialog" class="search-dialog" aria-label="Search the Codex">
+    <div class="search-line">
+      <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+      <input type="search" id="global-search" role="combobox" aria-label="Search the Codex" aria-controls="search-results" aria-expanded="false" aria-autocomplete="list" autocomplete="off" placeholder="Search the Codex" autofocus>
+      <form method="dialog"><button type="submit" class="icon-button" aria-label="Close search"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></form>
+    </div>
+    <p id="search-status" class="search-status" role="status"></p>
+    <div id="search-results" class="search-results" role="listbox" aria-label="Search results"></div>
+    <div class="search-hints"><span><kbd>↑</kbd> <kbd>↓</kbd> Navigate</span><span><kbd>Enter</kbd> Open</span><span><kbd>Esc</kbd> Close</span></div>
+  </dialog>
+  <dialog id="mobile-menu" class="mobile-menu" aria-labelledby="menu-heading">
+    <div class="dialog-heading"><h2 id="menu-heading">Explore the Codex</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close navigation"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></form></div>
+    <div id="mobile-links"></div>
+  </dialog>
+</body>
+</html>

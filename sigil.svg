@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <style>:root { color-scheme: light dark; color: CanvasText; }</style>
+  <circle cx="24" cy="24" r="15" stroke="currentColor" fill="none"/>
+  <path d="M24 4c.8 13 4 17 20 20-16 3-19.2 7-20 20-.8-13-4-17-20-20C20 21 23.2 17 24 4Z" fill="currentColor"/>
+</svg>
