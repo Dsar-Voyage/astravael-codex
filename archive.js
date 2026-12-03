@@ -46,15 +46,18 @@ function sigilPlate(id) {
     '<path d="M0-20Q2-2 20 0 2 2 0 20-2 2-20 0-2-2 0-20Z"/></g><circle r="3"/></g></svg>';
 }
 
-function plate(record, { contact = false, eager = false, landscape = false, href = "", caption = "" } = {}) {
+function plate(record, { contact = false, eager = false, landscape = false, portrait = false, href = "", caption = "",
+  showId = false, visualNote = "" } = {}) {
   const title = recordName(record);
   const path = record.portrait || record.image;
-  const format = record.portrait && !landscape ? " portrait-plate" : "";
+  const format = (portrait || record.portrait) && !landscape ? " portrait-plate" : "";
   const visual = '<span class="plate-visual' + format + '">' +
     (path ? media(path, contact || href ? "" : title, "", eager) : sigilPlate(record.catalogId)) +
-    '<span class="plate-corners" aria-hidden="true"></span></span>';
+    '<span class="plate-corners" aria-hidden="true"></span>' +
+    (visualNote ? '<span class="plate-visual-note mono">' + esc(visualNote) + '</span>' : '') + '</span>';
   if (contact) return visual;
-  const interior = visual + '<figcaption class="plate-caption">' + esc(caption || "Plate I · " + title) + "</figcaption>";
+  const interior = visual + '<figcaption class="plate-caption">' + esc(caption || "Plate I · " + title) +
+    (showId ? '<span class="plate-caption-id">' + esc(record.catalogId) + '</span>' : "") + "</figcaption>";
   const figure = '<figure class="plate">' + interior + "</figure>";
   return href ? '<a class="plate-link" href="' + esc(href) + '">' + figure + "</a>" : figure;
 }
@@ -81,7 +84,7 @@ function entryPath(record, parent) {
   const code = record.route.split("?")[0].split("/").pop().toUpperCase();
   return {
     path: ["AST", ...(scope === "NX" ? ["NX"] : []), type, code],
-    trail: [["Home", "#/"], ...(scope === "NX" ? [["Nexara", base]] : []), parent],
+    trail: [["The Astravael Codex", "#/universe"], ...(scope === "NX" ? [["Nexara", base]] : []), parent],
   };
 }
 
@@ -140,7 +143,7 @@ function headingMarkup(id, title, number) {
     "</span> " + title + "</h2>";
 }
 
-function dossier(record, { parent, intro = "", sections = [], facts = [], related = [], peers = [],
+function dossier(record, { parent, intro = "", before = "", timeline = false, houseInk = "", sections = [], facts = [], related = [], peers = [],
   locate = false, variant = "star", init = () => {} } = {}) {
   const title = recordName(record);
   const region = record.regionInfo;
@@ -156,11 +159,25 @@ function dossier(record, { parent, intro = "", sections = [], facts = [], relate
   const headings = [...(record.headings || []), ...sections];
   let number = 0;
   const divider = () => number > 1 ? sigilDivider(variant) : "";
+  const eras = (record.headings || []).filter(item => item.id !== "reading-nexaran-time");
+  let eraOpen = false;
   const reading = record.html ? record.html.replace(/<h2 id="([^"]+)">(.+?)<\/h2>/g, (_, id, name) => {
     number++;
+    if (timeline && eras.some(era => era.id === id)) {
+      const previous = eraOpen ? "</section>" : '<div class="history-timeline">' +
+        '<svg class="history-ticks" width="16" height="100%" aria-hidden="true"><defs>' +
+        '<pattern id="era-ticks" width="16" height="32" patternUnits="userSpaceOnUse">' +
+        '<path d="M0 .5h16M0 8.5h9M0 16.5h12M0 24.5h9"/></pattern></defs>' +
+        '<rect width="16" height="100%" fill="url(#era-ticks)"/></svg>';
+      const live = eras.at(-1).id === id;
+      eraOpen = true;
+      return previous + '<section class="history-era"' + (live ? ' data-era-current' : "") + '>' +
+        '<span class="era-node" aria-hidden="true"></span>' + headingMarkup(id, name, number) +
+        (live ? '<p class="era-current mono">Current era</p>' : "");
+    }
     return divider() + headingMarkup(id, name, number);
   }) : intro;
-  const body = reading + sections.map(section => {
+  const body = reading + (eraOpen ? "</section></div>" : "") + sections.map(section => {
     number++;
     return '<section>' + divider() + headingMarkup(section.id, esc(section.title), number) + section.html + "</section>";
   }).join("");
@@ -171,14 +188,16 @@ function dossier(record, { parent, intro = "", sections = [], facts = [], relate
       "</span><span>" + esc(title) + "</span></a></li>").join("") + "</ol></nav>" : "";
   const header = folio(title, { ...entryPath(record, parent), id: record.catalogId, abstract: record.summary });
   const apparatus = '<details class="dossier-apparatus" aria-label="Entry reference"><summary>Entry reference</summary>' +
-    '<div class="apparatus-inner">' + plate(record, { eager: true }) + contents +
+    '<div class="apparatus-inner">' + (before ? "" : plate(record, { eager: true })) + contents +
     (ledger ? "<section><h2>Quick Facts</h2>" + ledger + "</section>" : "") +
     (locate ? locator(region) : "") + "</div></details>";
   const notes = '<aside class="marginalia" aria-labelledby="classification-title"><div><h2 id="classification-title">Classification</h2>' +
     '<p class="marginalia-id">' + catalogTag(record.catalogId) + "</p>" + classification +
     '</div>' + (references ? '<details class="marginalia-related"><summary>Related entries</summary>' +
       '<h2>Related entries</h2>' + references + "</details>" : "") + "</aside>";
-  return page(title, '<div class="shell archive dossier">' + header + '<div class="dossier-grid">' + notes + apparatus +
+  return page(title, '<div class="shell archive dossier"' + (houseInk ? ' data-house-folio data-ink="' + esc(houseInk) + '"' : "") +
+    (timeline ? ' data-history' : "") +
+    '>' + header + before + '<div class="dossier-grid">' + notes + apparatus +
     '<article class="dossier-reading prose" aria-label="' + esc(title) + '">' + body +
     neighbors(record, peers) + "</article></div></div>", () => {
     const disposeContents = mountDossier();
@@ -203,13 +222,16 @@ function mountDossier() {
   const wide = matchMedia("(min-width: 770px)");
   const updateApparatus = () => {
     apparatus.open = wide.matches;
-    if (wide.matches) apparatusInner.prepend(artwork);
-    else marginalia.before(artwork);
+    if (artwork) {
+      if (wide.matches) apparatusInner.prepend(artwork);
+      else marginalia.before(artwork);
+    }
     if (related) related.open = wide.matches;
   };
   updateApparatus();
   wide.addEventListener("change", updateApparatus, listener);
   const sections = $$("[data-section]", apparatus).map(anchor => [anchor, document.getElementById(anchor.dataset.section)]);
+  const eras = $$(".history-era", main);
   let frame = 0;
   function sync() {
     frame = 0;
@@ -218,6 +240,18 @@ function mountDossier() {
     for (const [anchor, section] of sections) {
       if (section.getBoundingClientRect().top <= threshold) active = anchor;
       else break;
+    }
+    if (eras.length) {
+      const marker = Math.max(threshold, innerHeight * .33);
+      let reading = null;
+      for (const era of eras) {
+        const bounds = era.getBoundingClientRect();
+        const passed = bounds.top <= marker;
+        era.toggleAttribute("data-era-passed", passed);
+        if (passed && bounds.bottom > marker) reading = era;
+      }
+      for (const era of eras) era.toggleAttribute("data-era-reading", era === reading);
+      if (reading) active = sections.find(([, section]) => section.parentElement === reading)?.[0] || active;
     }
     if (!active && sections.length) active = sections[0][0];
     for (const [anchor] of sections) {

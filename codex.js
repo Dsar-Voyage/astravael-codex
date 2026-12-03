@@ -11,14 +11,13 @@ $("#dialog-seal").innerHTML = seal();
 const pendingData = new Map();
 const dataCache = new Map();
 const base = "#/nexara";
-const crop = "assets/img/cover/lantern-night-top.webp";
 const worlds = [
   ["nexara", "Nexara"], ["terra", "Terra"], ["xeon", "Xeon"], ["vigil", "Vigil"],
   ["aethrys", "Aethrys"], ["chorus", "The Chorus System"],
 ];
 const worldNav = [
   ["Overview", ""], ["Lore", "/lore"], ["Houses", "/houses"], ["Places", "/places"],
-  ["People", "/people"], ["Map", "/map"], ["Play Guide", "/guide"],
+  ["People", "/people"], ["Map", "/map"], ["Guide", "/guide"], ["Builder", "/builder"],
 ];
 const guideRoutes = [
   ["Game Modes", "/game-modes", "gamemodes"], ["Story Starts", "/story-starts", "storystarts"],
@@ -181,14 +180,18 @@ const peopleTrail = [...nexaraTrail, ["People", base + "/people"]];
 
 function home() {
   const known = catalog.articles.find(row => row.slug === "known-space");
-  const records = catalog.articles.filter(row => row.section === "universe");
+  const chart = catalog.knownSpace;
   return page("Astravael Codex", '<div class="shell archive home">' +
     folio("Astravael", { path: ["AST"], abstract: "An original science-fiction and science-fantasy universe." }) +
     '<div class="home-sections">' + astrolabe() + sigilDivider("ring") +
-    '<div class="known-space-plate">' + plate({ ...known, image: catalog.world.knownSpace ? worldImage("known-space") : known.image },
-      { href: known.route, caption: "Plate I · " + known.title + " · " + known.catalogId }) + '</div>' +
-    '<section aria-labelledby="universe-heading">' + listTitle("The Universe Codex", { id: "universe-heading" }) +
-    renderLedger(records, "ledger", () => "", "star", () => "") + "</section></div></div>", mountAstrolabe);
+    '<section class="known-space-plate" aria-labelledby="chart-preview">' +
+    listTitle(chart.name, { id: "chart-preview" }) +
+    plate({ ...chart, image: catalog.world.knownSpace ? worldImage("known-space") : known.image },
+      { href: chartRoute, caption: "Open chart · " + chart.catalogId }) +
+    '</section><section aria-labelledby="universe-heading">' + listTitle("The Astravael Codex", {
+      id: "universe-heading", extra: link("Open the universe codex", "#/universe"),
+    }) + renderLedger(universeRecords(), "ledger", () => "", "star", () => "") +
+    "</section></div></div>", mountAstrolabe);
 }
 
 function worldStrip() {
@@ -213,13 +216,17 @@ async function overview() {
   const start = [
     catalog.articles.find(row => row.slug === "nexara"),
     catalog.articles.find(row => row.slug === "guide-start"),
+    { title: "Character Builder", route: base + "/builder", catalogId: catalog.builderId,
+      summary: "Plan a character with Nexara's character options." },
     { title: "Explore the Map", route: base + "/map", catalogPath: "NX / MAP",
       summary: "Select a region on the map, choose a city marker, or look up a region by name." },
   ];
-  return page("Nexara", '<div class="shell archive">' +
-    folio("Nexara", { path: ["AST", "NX"], trail: [["Home", "#/"]], abstract: world.card }) +
-    '<div class="stack"><div class="overview-plate">' + plate({ title: "Lantern Night on Nexara", image: crop }, { eager: true }) +
-    '</div><section aria-labelledby="at-glance">' + listTitle("Nexara at a glance", { id: "at-glance" }) +
+  return page("The Nexara Codex", '<div class="nexara-frontispiece">' +
+    '<div class="frontispiece-art" data-parallax aria-hidden="true"></div>' +
+    '<div class="shell frontispiece-copy">' +
+    folio("The Nexara Codex", { path: ["AST", "NX"], trail: [["The Astravael Codex", "#/universe"]], abstract: world.card }) +
+    '</div></div><div class="shell archive stack"><section aria-labelledby="at-glance">' +
+    listTitle("Nexara at a glance", { id: "at-glance" }) +
     stats([["Cities", counts.cities], ["Great Houses", counts.houses], ["People", counts.people], ["Regions", counts.regions],
       ["Character level cap", world.progression.maxCharacterLevel]]) +
     '</section><section aria-labelledby="start-here">' + listTitle("Start here", { id: "start-here" }) +
@@ -234,7 +241,7 @@ async function overview() {
 function directory(title, section, trail, extra = "") {
   const rows = catalog.articles.filter(row => row.section === section);
   const labels = { universe: ["UNIVERSE"], nexara: ["NX", "LOR"], guide: ["NX", "GDE"], houses: ["NX", "HSE"] };
-  return ledgerIndex(title, rows, { path: ["AST", ...labels[section]], trail: [["Home", "#/"], ...trail],
+  return ledgerIndex(title, rows, { path: ["AST", ...labels[section]], trail: [["The Astravael Codex", "#/universe"], ...trail],
     variant: section === "houses" ? "crest" : section === "guide" ? "orbit" : "star", extra, group: alphabeticalBand,
     text: row => row.city ? catalog.cities[row.city].name : "",
   });
@@ -243,7 +250,8 @@ function directory(title, section, trail, extra = "") {
 function guide() {
   const world = catalog.world;
   const shortcuts = '<nav class="archive-links" aria-label="Player reference">' + guideRoutes.map(([title, route, count]) =>
-    link(title + (count ? " · " + world.counts[count] : ""), base + "/guide" + route)).join("") + "</nav>";
+    link(title + (count ? " · " + world.counts[count] : ""), base + "/guide" + route)).join("") +
+    link("Character Builder", base + "/builder") + "</nav>";
   return directory("Play Guide", "guide", guideTrail, shortcuts + '<section class="guide-telemetry" aria-labelledby="game-mechanics">' +
     listTitle("Game mechanics at a glance", { id: "game-mechanics" }) +
     stats([["Starting level-up XP", world.progression.startingCharacterLevelUpRequirement],
@@ -377,7 +385,8 @@ async function articlePage(row) {
   const related = (data.related || []).map(key => catalog.articles.find(item => item.slug === key && item.available));
   const city = catalog.articles.find(item => item.section === "places" && item.slug === row.city);
   const house = catalog.articles.find(item => item.section === "houses" && item.slug === "house-" + row.ink);
-  const peers = catalog.articles.filter(item => item.section === row.section &&
+  const isSpecies = speciesKeys.includes(row.slug);
+  const peers = isSpecies ? speciesRecords() : catalog.articles.filter(item => item.section === row.section &&
     (item.available || ["places", "houses"].includes(item.section)));
   const listing = locations.length ? nestedLedger(row.slug === "the-handoff" ? "Explore The Handoff" :
     "Locations in " + catalog.cities[row.slug].name, locations, item => item.kind || "Locations") : null;
@@ -386,6 +395,9 @@ async function articlePage(row) {
   return dossier(data, {
     parent: trail.at(-2), peers, related: [...new Set([...related, city, house === row ? null : house])],
     locate: isPlace, variant: isPlace ? "ring" : isHouse ? "crest" : row.section === "guide" ? "orbit" : "star",
+    before: isSpecies ? speciesDossier(row, data.quickfacts) : "",
+    houseInk: isHouse ? row.ink : "",
+    timeline: ["history", "known-space-history"].includes(row.slug),
     facts: [...articleFacts(data.quickfacts), ...section],
     intro: fallback + (row.section === "guide" && !row.available ? guideReference(row.slug) : ""),
     sections: listing ? [listing.section] : [], init: listing?.mount,
@@ -554,18 +566,25 @@ async function characterOptions() {
     '<div class="shell page-body">' + filterForm("Filter categories and options") + '<div class="stack-small" id="listing"></div></div>', () => {
     const input = $('[name="query"]', main);
     return filterList(rows, {
-      text: row => [row.name, row.description, ...row.options.map(option => option.name + " " + option.description)].join(" "),
+      text: row => [row.name, row.description, ...traitGroups(row).flatMap(group =>
+        [group.name, ...group.options.map(option => option.name + " " + option.description)])].join(" "),
       render: records => records.map(row => {
         const tokens = normal(input.value).split(" ").filter(Boolean);
         const show = record => tokens.every(token => normal(record).includes(token));
-        const filtered = show(row.name + " " + row.description) ? row.options : row.options.filter(option =>
-          show(row.name + " " + option.name + " " + option.description));
+        const groups = traitGroups(row).map(group => ({
+          ...group, options: show(row.name + " " + row.description + " " + group.name) ? group.options :
+            group.options.filter(option => show(row.name + " " + group.name + " " + option.name + " " + option.description)),
+        }));
+        const count = groups.reduce((total, group) => total + group.options.length, 0);
         return '<details class="panel"' + (tokens.length ? " open" : "") + "><summary>" + esc(row.name) + " " + catalogTag(row.catalogId) +
-          (row.options.length ? ' <span class="muted">· ' + filtered.length + "</span>" : "") + '</summary><div class="details-body">' +
+          (count ? ' <span class="muted">· ' + count + "</span>" : "") + '</summary><div class="details-body">' +
           prose(row.description) + (row.maxSelections != null && row.maxSelections !== "" ?
             '<p class="muted">Maximum selections · ' + esc(row.maxSelections) + "</p>" : "") +
-          (filtered.length ? '<dl class="label-list">' + filtered.map(option => "<div><dt>" + esc(option.name) +
-            "</dt><dd>" + prose(option.description) + "</dd></div>").join("") + "</dl>" : "") + "</div></details>";
+          groups.filter(group => group.options.length).map(group =>
+            (group.name ? '<h2>' + esc(group.name.replace("Colour", "Color")) + '</h2>' : "") +
+            '<dl class="label-list">' + group.options.map(option => "<div><dt>" + esc(option.name) +
+              "</dt><dd>" + optionDescription(option.description) + "</dd></div>").join("") + "</dl>").join("") +
+          "</div></details>";
       }).join(""),
     });
   });
@@ -651,9 +670,11 @@ function resolvePage(parts, query) {
   const article = catalog.articles.find(item => item.route === route);
   if (article) return articlePage(article);
   if (!world) return home();
-  if (world === "universe" && !section) return directory("Universe", "universe", [["Universe", "#/universe"]]);
+  if (world === "universe" && !section) return universeHub();
+  if (world === "universe" && section === "chart" && !id) return chartPage(query);
   if (world !== "nexara") return notFound();
   if (!section) return overview();
+  if (section === "builder" && !id) return builderPage(query);
   if (section === "lore" && !id) return directory("Lore", "nexara", [...nexaraTrail, ["Lore", base + "/lore"]]);
   if (section === "houses" && !id) return houseDirectory();
   if (section === "houses" && id === "factions" && !detail) return factionsPage(sub);
@@ -675,15 +696,23 @@ function resolvePage(parts, query) {
 
 function renderNavigation(parts) {
   const [world, section] = parts;
+  const nexara = world === "nexara";
+  document.body.dataset.codex = nexara ? "nexara" : "astravael";
+  $(".astravael-brand").hidden = nexara;
+  $(".nexara-brand").hidden = !nexara;
+  $(".primary-nav").hidden = nexara;
+  $(".nexara-primary").hidden = !nexara;
   const current = world === "nexara" && section === "guide" ? "guide" : (world || "home");
   for (const el of $$("[data-nav]")) {
     if (el.dataset.nav === current) el.setAttribute("aria-current", "page");
     else el.removeAttribute("aria-current");
   }
-  $("#world-nav").innerHTML = world === "nexara" ?
-    '<nav class="world-subnav" aria-label="Nexara navigation"><div class="shell">' + worldNav.map(([title, route]) =>
+  const nexaraNav = nexara ? worldNav.map(([title, route]) =>
       '<a href="' + base + route + '"' + (route === (section ? "/" + section : "") ? ' aria-current="location"' : "") + ">" +
-      esc(title) + "</a>").join("") + "</div></nav>" : "";
+      esc(title) + "</a>").join("") : "";
+  $(".nexara-primary").innerHTML = nexaraNav;
+  $("#world-nav").innerHTML = nexara ? '<nav class="world-subnav" aria-label="Nexara navigation"><div class="shell">' +
+    nexaraNav + "</div></nav>" : "";
   const nav = $(".world-subnav .shell");
   const active = nav && $('[aria-current="location"]', nav);
   if (active) {
@@ -740,7 +769,12 @@ async function routePage() {
     fitRailPath();
     document.title = result.title === "Astravael Codex" ? result.title : result.title + " · Astravael Codex";
     main.setAttribute("aria-busy", "false");
-    disposePage = result.init() || (() => {});
+    const disposeView = result.init();
+    const disposeMotion = mountPageMotion();
+    disposePage = () => {
+      disposeView?.();
+      disposeMotion();
+    };
     displayedRoute = route;
     displayedQuery = query;
     focusHeading(query, focusMain);
@@ -950,6 +984,14 @@ searchInput.addEventListener("keydown", event => {
 history.scrollRestoration = "manual";
 readData("catalog").then(data => {
   catalog = data;
+  if (catalog.world.nexaraLogo) {
+    const fallback = $(".nexara-mark");
+    const logo = new Image();
+    logo.className = "nexara-logo";
+    logo.alt = "";
+    logo.addEventListener("load", () => fallback.replaceWith(logo), { once: true });
+    logo.src = catalog.world.nexaraLogo;
+  }
   addEventListener("hashchange", routePage);
   routePage();
 }).catch(error => {
