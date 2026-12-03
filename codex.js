@@ -59,11 +59,31 @@ function button(label, route, primary = false) {
   return link(label, route, primary ? "button primary" : "button");
 }
 
+const artworkFocus = {
+  "assets/img/cover/lantern-night-top.webp": ["50% 25%", "50% 25%"],
+  "assets/img/plates/nexara.webp": ["50% 0%", "50% 0%"],
+  "assets/img/plates/starians.webp": ["50% 24%", "50% 24%"],
+  "assets/img/plates/humans.webp": ["50% 22%", "50% 22%"],
+  "assets/img/plates/kharai.webp": ["48% 28%", "48% 25%"],
+  "assets/img/plates/rivani.webp": ["47% 24%", "47% 24%"],
+  "assets/img/plates/olyth.webp": ["50% 20%", "50% 20%"],
+  "assets/img/plates/zencadians.webp": ["42% 24%", "42% 24%"],
+  "assets/img/plates/elyri.webp": ["50% 27%", "50% 25%"],
+  "assets/img/plates/fighting.webp": ["50% 30%", "50% 25%"],
+  "assets/img/plates/daily-life.webp": ["50% 30%", "50% 25%"],
+  "assets/img/plates/work-and-wilds.webp": ["50% 30%", "50% 25%"],
+  "assets/img/loc/relstaris-city.webp": ["50% 68%", "50% 68%"],
+};
+
 function media(path, name, cls = "", eager = false) {
   const placeholder = !path && name ? ' role="img" aria-label="' + esc(name) + '"' : "";
+  const framing = artworkFocus[path];
+  const focus = framing ? ' style="--art-focus:' + framing[0] + ';--art-focus-phone:' + framing[1] + '"' : "";
+  const kind = /^assets\/img\/(npc|premade)\//.test(path) ? " portrait-media" :
+    path?.startsWith("assets/img/cover/") ? " cover-media" : "";
   const image = path ? '<img src="' + esc(path) + '" alt="' + esc(name) + '" loading="' + (eager ? "eager" : "lazy") +
     '" decoding="async"' + (eager ? ' fetchpriority="high"' : "") + ">" : "";
-  return '<span class="media ' + cls + '"' + placeholder + ">" + image + "</span>";
+  return '<span class="media ' + cls + kind + '"' + focus + placeholder + ">" + image + "</span>";
 }
 
 function badge(name, style = "") {
@@ -222,7 +242,8 @@ async function overview() {
       summary: "Select a region on the map, choose a city marker, or look up a region by name." },
   ];
   return page("The Nexara Codex", '<div class="nexara-frontispiece">' +
-    '<div class="frontispiece-art" data-parallax aria-hidden="true"></div>' +
+    '<div class="frontispiece-art" aria-hidden="true"><div data-parallax>' +
+    media("assets/img/cover/lantern-night-top.webp", "", "", true) + '</div></div>' +
     '<div class="shell frontispiece-copy">' +
     folio("The Nexara Codex", { path: ["AST", "NX"], trail: [["The Astravael Codex", "#/universe"]], abstract: world.card }) +
     '</div></div><div class="shell archive stack"><section aria-labelledby="at-glance">' +
@@ -232,7 +253,7 @@ async function overview() {
     '</section><section aria-labelledby="start-here">' + listTitle("Start here", { id: "start-here" }) +
     renderLedger(start, "ledger", () => "", "star") +
     '</section><section aria-labelledby="featured">' + listTitle("Featured entries", { id: "featured" }) +
-    '<div class="featured-plates">' + features.map(record => plate(record, { href: record.route, landscape: true,
+    '<div class="featured-plates">' + features.map(record => plate(record, { href: record.route,
       caption: recordName(record) + " · " + record.catalogId })).join("") +
     '</div></section><section aria-labelledby="overview-worlds">' + listTitle("Worlds of Astravael", { id: "overview-worlds" }) +
     worldStrip() + "</section></div></div>");

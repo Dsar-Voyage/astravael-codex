@@ -42,7 +42,7 @@ function speciesDossier(row, facts = []) {
   return '<section class="species-dossier" aria-labelledby="species-dossier-title">' +
     plate(row, { eager: true, portrait: true, caption: row.title, showId: true }) +
     '<div><h2 id="species-dossier-title">Species dossier</h2>' +
-    factLedger([["Native worlds", natives.map(world => link(world.name, world.route)).join(", ")], ...current]) +
+    factLedger([["Native worlds", natives.map(world => link(world.name + " · " + world.systemName, world.route)).join("<br>")], ...current]) +
     '</div></section>';
 }
 
@@ -176,6 +176,9 @@ function chartOrrery(system, zoom = "", compact = false) {
     orbits.map(([rx, ry], i) => chartOrbit(rx, ry, { outer: i === 2 })).join("") +
     (chorus ? chartOrbit(orbits[2][0] + 7, orbits[2][1] + 8, { outer: true, quarantine: true }) : "") +
     chartStar(prefix, large ? 102 : 60) +
+    '<text class="chart-star-label" y="' + (large ? 43 : 35) + '">' + esc(system.star) + '</text>' +
+    (!chorus ? '<text class="chart-star-world" y="' + (large ? 65 : 53) + '">' +
+      esc(system.worlds[0].name) + '</text>' : '') +
     system.worlds.map((world, i) => chartBody(world, system, i, prefix, orbits[lanes[i]], angles[i], radii[i], large, compact)).join("") + '</g>' +
     (vigil && large ? '<text class="chart-body-label" x="' + (compact ? 502 : 802) + '" y="' + (compact ? 445 : 430) +
       '">' + esc(system.worlds.find(world => world.key === "the-husk").name) + '</text>' : '') +
@@ -189,11 +192,14 @@ function chartSystem(system, index) {
   const bodies = system.worlds.map(world => world.name).join(", ");
   return '<button type="button" class="chart-system" data-system="' + system.key + '" data-status="' + system.status +
     '" tabindex="' + (index ? -1 : 0) + '" aria-expanded="false" aria-controls="chart-dossier"' +
-    ' aria-label="' + esc(system.name + " · " + status + " · " + bodies + (natives ? " · Natives: " + natives : "")) + '">' +
+    ' aria-label="' + esc(system.name + " · Star: " + system.star + " · " + status + " · " + bodies +
+      (natives ? " · Natives: " + natives : "")) + '">' +
     chartOrrery(system) + '<span class="chart-system-name">' + esc(system.name) + '</span>' +
     '<span class="chart-system-meta mono"><span class="chart-status" data-status="' + system.status + '">' +
     status + '</span> · ' + esc(natives || "Watched perimeter") + '</span>' +
-    '<span class="chart-readout mono" aria-hidden="true">' + esc(bodies) + '</span></button>';
+    (system.worlds.length > 1 ? '<span class="chart-system-meta mono" aria-hidden="true">' +
+      esc(system.worlds.slice(system.status === "quarantined" ? 0 : 1).map(world => world.name).join(" · ")) + '</span>' : '') +
+    '</button>';
 }
 
 function knownSpaceChart() {
@@ -219,6 +225,8 @@ function systemDossier(system, focusedWorld, standalone) {
   return '<div class="chart-dossier-heading">' + catalogTag(system.catalogId) +
     '<' + titleLevel + '>' + esc(system.name) + '</' + titleLevel + '><p class="mono chart-status" data-status="' + system.status + '">' +
     esc(chartStatuses[system.status]) + '</p></div>' +
+    '<section class="chart-world chart-star-record"><' + worldLevel + '>' + esc(system.star) + '</' + worldLevel + '>' +
+    '<p class="world-abstract">' + esc(system.starNote) + '</p></section>' +
     (system.note ? '<p class="world-abstract">' + esc(system.note) + '</p>' : "") +
     system.worlds.map(world => '<section class="chart-world"' +
       (world.key === focusedWorld ? ' data-world-focus' : "") + '><' + worldLevel + '>' + esc(world.name) + '</' + worldLevel + '>' +

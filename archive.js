@@ -46,11 +46,12 @@ function sigilPlate(id) {
     '<path d="M0-20Q2-2 20 0 2 2 0 20-2 2-20 0-2-2 0-20Z"/></g><circle r="3"/></g></svg>';
 }
 
-function plate(record, { contact = false, eager = false, landscape = false, portrait = false, href = "", caption = "",
+function plate(record, { contact = false, eager = false, portrait = false, href = "", caption = "",
   showId = false, visualNote = "" } = {}) {
   const title = recordName(record);
   const path = record.portrait || record.image;
-  const format = (portrait || record.portrait) && !landscape ? " portrait-plate" : "";
+  const format = record.slug === "nexara" && path?.includes("-top.webp") ? " panoramic-plate" :
+    speciesKeys.includes(record.slug) ? " species-art-plate" : portrait || record.portrait ? " portrait-plate" : "";
   const visual = '<span class="plate-visual' + format + '">' +
     (path ? media(path, contact || href ? "" : title, "", eager) : sigilPlate(record.catalogId)) +
     '<span class="plate-corners" aria-hidden="true"></span>' +

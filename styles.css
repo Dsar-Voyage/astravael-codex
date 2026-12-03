@@ -151,6 +151,8 @@ kbd { padding-inline: var(--space-xs); color: var(--ivory-muted); background: va
 .known-space-plate .plate-visual, .overview-plate .plate-visual { aspect-ratio: 3/1; }
 .plate-link { display: block; min-width: 0; text-decoration: none; }
 .featured-plates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); }
+.featured-plates:has(.portrait-plate) { grid-template-columns: minmax(0, 1fr) minmax(0, .72fr) minmax(0, 1fr); }
+.featured-plates .plate-link:has(.portrait-plate) { width: min(100%, 340px); }
 .world-strip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-sm); margin: 0; padding: 0; list-style: none; }
 .world-strip li { min-width: 0; }
 .world-strip button, .world-strip-current { display: grid; align-content: start; gap: var(--space-xs); width: 100%; height: 100%; padding: var(--space-xs) var(--space-xs) var(--space-sm); border: 1px solid var(--hairline); text-align: center; background: var(--obsidian-raised); }
@@ -273,7 +275,7 @@ dialog::backdrop { background: color-mix(in srgb, var(--obsidian-deep) 80%, tran
 }
 @media (max-width: 600px) {
   .world-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .featured-plates { grid-template-columns: minmax(0, 1fr); }
+  .featured-plates, .featured-plates:has(.portrait-plate) { grid-template-columns: minmax(0, 1fr); }
 }
 @container (max-width: 480px) {
   .astrolabe-engraving text { font-size: var(--size-title); }
@@ -316,7 +318,14 @@ dialog::backdrop { background: color-mix(in srgb, var(--obsidian-deep) 80%, tran
 .plate-visual .media { position: absolute; inset: 0; }
 .plate-visual .media::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 58%, color-mix(in srgb, var(--obsidian-deep) 38%, transparent)); }
 .plate-visual.portrait-plate { aspect-ratio: 3/4; }
-.portrait-plate img { object-position: center 20%; }
+.plate-visual.panoramic-plate { aspect-ratio: 160/63; }
+.plate-visual.species-art-plate { aspect-ratio: 3/2; }
+.media img { object-position: var(--art-focus, 50% 50%); }
+.media.cover-media img { object-position: var(--art-focus, 50% 30%); }
+.media.portrait-media img { object-position: var(--art-focus, 50% 12%); }
+@media (max-width: 600px) {
+  .media[style] img, .media.cover-media img { object-position: var(--art-focus-phone, 50% 25%); }
+}
 .plate-corners { position: absolute; inset: var(--space-xs); border: 1px solid var(--hairline-gold); pointer-events: none; }
 .plate-corners::before, .plate-corners::after,
 .plate-visual::before, .plate-visual::after { content: ""; position: absolute; z-index: 1; width: var(--corner, 10px); height: var(--corner, 10px); border-color: var(--gold); border-style: solid; border-width: 0; pointer-events: none; transition: width var(--motion-fast), height var(--motion-fast); }

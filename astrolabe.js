@@ -64,14 +64,14 @@ function worldDossier(index) {
       '</p><p class="world-abstract">' + esc(system.note) + '</p>' :
       '<p class="world-subtitle">' + esc(world.role) + '</p><p class="world-abstract">' + esc(world.note) + '</p>' +
       factLedger([["Natives", speciesLinks(world.natives)]])) +
-    link("View system on the chart", system.route) +
+    link(system.name, system.route) +
     (catalog.world.worldArt.includes(key) ? '<div class="sealed-plate">' +
       plate({ title: name + " · sealed", image: worldImage(key), catalogId: system.catalogId },
         { caption: name + " · " + system.catalogId }) + "</div>" : "") + "</div>";
   const record = catalog.articles.find(row => row.slug === "nexara");
   return '<div class="world-dossier-title">' + title + catalogTag(record.catalogId) + "</div>" +
     '<p class="world-subtitle">Homeworld of the Starians</p><p class="world-abstract">' +
-    esc(catalog.world.card) + "</p>" + button("Open the archive", base, true) +
+    esc(catalog.world.card) + "</p>" + link(system.name, system.route) + button("Open the archive", base, true) +
     plate({ title: name, image: worldImage(key) }, { eager: true });
 }
 
