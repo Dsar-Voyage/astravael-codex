@@ -28,6 +28,14 @@ const tables = [
   ["NPC Types", "npc-types", "npctypes"],
 ];
 const releaseMessage = "This article is still being prepared.";
+const historySlugs = ["nexara-chronicle", "history", "relstaris-core-eras", "nexaran-time"];
+const historyTimelines = {
+  history: { start: "before-the-wars-the-assault-era", current: "the-republic-and-the-unsettled-peace" },
+  "known-space-history": { current: "the-present-era" },
+  "nexara-chronicle": { start: "before-the-wars-the-assault-era", current: "the-present-standing-pressure-and-open-questions" },
+  "relstaris-core-eras": { start: "from-utility-settlement-to-capitol", current: "the-castro-republic-era" },
+  "nexaran-time": {},
+};
 let catalog;
 let activePage = 0;
 let disposePage = () => {};
@@ -196,6 +204,9 @@ const nexaraTrail = [["Nexara", base]];
 const guideTrail = [...nexaraTrail, ["Play Guide", base + "/guide"]];
 const placesTrail = [...nexaraTrail, ["Places", base + "/places"]];
 const houseTrail = [...nexaraTrail, ["Houses", base + "/houses"]];
+const minorHouseTrail = [...houseTrail, ["The Minor Houses", base + "/houses?section=minor-houses"]];
+const institutionTrail = [...houseTrail, ["Institutions", base + "/houses?section=institutions"]];
+const loreTrail = [...nexaraTrail, ["Lore", base + "/lore"]];
 const peopleTrail = [...nexaraTrail, ["People", base + "/people"]];
 
 function home() {
@@ -235,12 +246,13 @@ async function overview() {
   ];
   const start = [
     catalog.articles.find(row => row.slug === "nexara"),
+    catalog.articles.find(row => row.slug === "nexara-chronicle" && row.available),
     catalog.articles.find(row => row.slug === "guide-start"),
     { title: "Character Builder", route: base + "/builder", catalogId: catalog.builderId,
       summary: "Plan a character with Nexara's character options." },
     { title: "Explore the Map", route: base + "/map", catalogPath: "NX / MAP",
       summary: "Select a region on the map, choose a city marker, or look up a region by name." },
-  ];
+  ].filter(Boolean);
   return page("The Nexara Codex", '<div class="nexara-frontispiece">' +
     '<div class="frontispiece-art" aria-hidden="true"><div data-parallax>' +
     media("assets/img/cover/lantern-night-top.webp", "", "", true) + '</div></div>' +
@@ -259,12 +271,13 @@ async function overview() {
     worldStrip() + "</section></div></div>");
 }
 
-function directory(title, section, trail, extra = "") {
-  const rows = catalog.articles.filter(row => row.section === section);
-  const labels = { universe: ["UNIVERSE"], nexara: ["NX", "LOR"], guide: ["NX", "GDE"], houses: ["NX", "HSE"] };
-  return ledgerIndex(title, rows, { path: ["AST", ...labels[section]], trail: [["The Astravael Codex", "#/universe"], ...trail],
-    variant: section === "houses" ? "crest" : section === "guide" ? "orbit" : "star", extra, group: alphabeticalBand,
-    text: row => row.city ? catalog.cities[row.city].name : "",
+function loreDirectory() {
+  const rows = catalog.articles.filter(row => row.section === "nexara");
+  const order = row => historySlugs.includes(row.slug) ? historySlugs.indexOf(row.slug) : historySlugs.length;
+  const group = row => historySlugs.includes(row.slug) ? "History" : alphabeticalBand(row);
+  return ledgerIndex("Lore", rows, {
+    path: ["AST", "NX", "LOR"], trail: [["The Astravael Codex", "#/universe"], ...loreTrail], group,
+    compare: (a, b) => order(a) - order(b) || group(a).localeCompare(group(b)) || recordName(a).localeCompare(recordName(b)),
   });
 }
 
@@ -273,11 +286,15 @@ function guide() {
   const shortcuts = '<nav class="archive-links" aria-label="Player reference">' + guideRoutes.map(([title, route, count]) =>
     link(title + (count ? " · " + world.counts[count] : ""), base + "/guide" + route)).join("") +
     link("Character Builder", base + "/builder") + "</nav>";
-  return directory("Play Guide", "guide", guideTrail, shortcuts + '<section class="guide-telemetry" aria-labelledby="game-mechanics">' +
+  const extra = shortcuts + '<section class="guide-telemetry" aria-labelledby="game-mechanics">' +
     listTitle("Game mechanics at a glance", { id: "game-mechanics" }) +
     stats([["Starting level-up XP", world.progression.startingCharacterLevelUpRequirement],
       ["Combat tiers", Object.keys(world.combat.tierXPRewards).length], ["Attributes", world.attributes.attributeNames.length],
-      ["Relationship stages", world.relationshipStages.length], ["Resources", world.resources.length]]) + "</section>");
+      ["Relationship stages", world.relationshipStages.length], ["Resources", world.resources.length]]) + "</section>";
+  return ledgerIndex("Play Guide", catalog.articles.filter(row => row.section === "guide"), {
+    path: ["AST", "NX", "GDE"], trail: [["The Astravael Codex", "#/universe"], ...guideTrail],
+    variant: "orbit", extra, group: alphabeticalBand,
+  });
 }
 
 function filterForm(label, fields = [], toggle = false) {
@@ -369,17 +386,24 @@ function filterList(records, config) {
 function articleTrail(row) {
   const paths = {
     universe: [["Universe", "#/universe"]],
-    nexara: [...nexaraTrail, ["Lore", base + "/lore"]],
+    nexara: loreTrail, "minor-houses": minorHouseTrail, institutions: institutionTrail,
     places: placesTrail, houses: houseTrail, guide: guideTrail,
   };
   return [...paths[row.section], [row.title, row.route]];
 }
 
-function articleFacts(facts = []) {
+function articleFacts(facts = [], linked = []) {
+  const labels = new Map(linked.map(([label, destination, aliases]) => [label, { destination, aliases }]));
   return facts.map(fact => {
     const colon = fact.indexOf(":");
-    return colon < 0 ? [fact, ""] : [fact.slice(0, colon), esc(fact.slice(colon + 1).trim())];
-  });
+    const label = colon < 0 ? fact : fact.slice(0, colon);
+    const value = colon < 0 ? "" : fact.slice(colon + 1).trim();
+    const match = [...labels].find(([name, { aliases }]) => name === label || aliases.includes(label));
+    if (!match) return [label, esc(value)];
+    const [name, { destination }] = match;
+    labels.delete(name);
+    return [name, link(value, destination.route)];
+  }).concat([...labels].map(([label, { destination }]) => [label, link(destination.title, destination.route)]));
 }
 
 function nestedLedger(title, rows, group) {
@@ -395,7 +419,8 @@ function nestedLedger(title, rows, group) {
 
 async function articlePage(row) {
   const isPlace = row.section === "places";
-  const isHouse = row.section === "houses";
+  const isMinor = row.section === "minor-houses";
+  const isHouse = row.section === "houses" || isMinor;
   const [data, locations, source] = await Promise.all([
     row.available ? readData("articles/" + row.slug) : row,
     isPlace ? readData("places/" + row.slug) : [],
@@ -403,23 +428,31 @@ async function articlePage(row) {
       !row.available && isHouse ? readData("factions").then(rows => rows.find(item => item.id === row.slug)) : null,
   ]);
   const trail = articleTrail(row);
-  const related = (data.related || []).map(key => catalog.articles.find(item => item.slug === key && item.available));
+  const related = (data.related || []).map(key => key === "houses" ? { title: "Houses", route: houseTrail.at(-1)[1] } :
+    catalog.articles.find(item => item.slug === key && item.available));
   const city = catalog.articles.find(item => item.section === "places" && item.slug === row.city);
   const house = catalog.articles.find(item => item.section === "houses" && item.slug === "house-" + row.ink);
   const isSpecies = speciesKeys.includes(row.slug);
-  const peers = isSpecies ? speciesRecords() : catalog.articles.filter(item => item.section === row.section &&
+  const peers = isMinor ? minorHouseRecords() : isSpecies ? speciesRecords() : catalog.articles.filter(item => item.section === row.section &&
     (item.available || ["places", "houses"].includes(item.section)));
   const listing = locations.length ? nestedLedger(row.slug === "the-handoff" ? "Explore The Handoff" :
     "Locations in " + catalog.cities[row.slug].name, locations, item => item.kind || "Locations") : null;
   const fallback = source?.basicInfo ? prose(source.basicInfo) : '<p class="muted">' + releaseMessage + "</p>";
-  const section = city ? [["Seat", link(city.title, city.route)]] : [];
-  return dossier(data, {
+  const facts = isMinor ? articleFacts(data.quickfacts, [
+    [row.slug === "dustfall-houses" ? "Location" : "Seat", city, []],
+    ["Great House", house, ["Great House Above", "Major House", "Closest Major House"]],
+  ].filter(([, destination]) => destination)) : [
+    ...articleFacts(data.quickfacts), ...(city ? [["Seat", link(city.title, city.route)]] : []),
+  ];
+  const chronicle = row.slug === "history" && catalog.articles.find(item => item.slug === "nexara-chronicle" && item.available);
+  const entry = chronicle && data.html ? { ...data, html: data.html.replace("</p>",
+    "</p><p>" + link("Read the full chronicle", chronicle.route) + "</p>") } : data;
+  return dossier(entry, {
     parent: trail.at(-2), peers, related: [...new Set([...related, city, house === row ? null : house])],
     locate: isPlace, variant: isPlace ? "ring" : isHouse ? "crest" : row.section === "guide" ? "orbit" : "star",
     before: isSpecies ? speciesDossier(row, data.quickfacts) : "",
     houseInk: isHouse ? row.ink : "",
-    timeline: ["history", "known-space-history"].includes(row.slug),
-    facts: [...articleFacts(data.quickfacts), ...section],
+    timeline: historyTimelines[row.slug], facts,
     intro: fallback + (row.section === "guide" && !row.available ? guideReference(row.slug) : ""),
     sections: listing ? [listing.section] : [], init: listing?.mount,
   });
@@ -442,8 +475,30 @@ function guideReference(key) {
 }
 
 function houseDirectory() {
-  return directory("Houses", "houses", houseTrail, '<nav class="archive-links" aria-label="House reference">' +
-    link("Factions directory", base + "/houses/factions") + "</nav>");
+  const overview = catalog.articles.find(row => row.slug === "minor-houses" && row.available);
+  const minor = '<section class="house-index-section" aria-labelledby="minor-houses">' +
+    listTitle("The Minor Houses", { id: "minor-houses", extra: overview ? link(overview.title, overview.route) : "" }) +
+    renderLedger(minorHouseRecords(), "ledger", row => {
+      const city = catalog.cities[row.city];
+      const house = catalog.articles.find(item => item.section === "houses" && item.slug === "house-" + row.ink);
+      return city && house ? city.name + " · " + house.title : "Across Nexara";
+    }, "crest", () => "", "h3") + "</section>";
+  const institutions = '<section class="house-index-section" aria-labelledby="institutions">' +
+    listTitle("Institutions", { id: "institutions" }) +
+    renderLedger(catalog.articles.filter(row => row.section === "institutions" && row.available),
+      "ledger", () => "", "crest", () => "") + "</section>";
+  return ledgerIndex("Houses", catalog.articles.filter(row => row.section === "houses"), {
+    path: ["AST", "NX", "HSE"], trail: [["The Astravael Codex", "#/universe"], ...houseTrail],
+    extra: '<nav class="archive-links" aria-label="House reference">' + link("Factions directory", base + "/houses/factions") +
+      link("The Minor Houses", minorHouseTrail.at(-1)[1]) + link("Institutions", institutionTrail.at(-1)[1]) + "</nav>",
+    after: minor + institutions, filterLabel: "Filter great Houses", group: alphabeticalBand, variant: "crest",
+    text: row => catalog.cities[row.city].name,
+  });
+}
+
+function minorHouseRecords() {
+  return catalog.articles.filter(row => row.section === "minor-houses" && row.available)
+    .sort((a, b) => a.minorOrder - b.minorOrder);
 }
 
 async function factionsPage(id) {
@@ -453,13 +508,17 @@ async function factionsPage(id) {
   if (id) {
     const row = records.find(item => item.id === id);
     if (!row) return notFound();
-    const house = catalog.articles.find(item => item.section === "houses" && item.slug === row.id);
+    const house = catalog.articles.find(item => item.route === row.articleRoute || (item.section === "houses" && item.slug === row.id));
     return dossier({ ...row, ink: house?.ink, image: house?.image, house: house?.title }, {
       parent, peers: records, related: [house], variant: "crest",
       intro: prose(row.basicInfo), facts: [["Type", esc(row.type)]],
     });
   }
-  return ledgerIndex(title, records, {
+  const entries = records.map(row => {
+    const article = catalog.articles.find(item => item.route === row.articleRoute && item.available);
+    return article ? { ...row, ...article } : row;
+  });
+  return ledgerIndex(title, entries, {
     path: ["AST", "NX", "HSE", "FAC"], trail: [["Home", "#/"], ...houseTrail, parent],
     group: row => row.type === "major" ? "Major factions" : "Minor factions", variant: "crest",
     fields: [["type", "Faction type", ["major", "minor"]]], selectors: { type: row => row.type },
@@ -530,7 +589,7 @@ async function personPage(id) {
   const facts = [
     ["Type", link(row.type, base + "/guide/compendium/npc-types/" + slug(row.type))],
     ["Level", '<span class="mono">' + esc(row.level) + "</span>"],
-    ["Tier", badge(row.tier, "tier-" + slug(row.tier))], ["House", link(row.house, row.houseRoute)],
+    ["Tier", badge(row.tier, "tier-" + slug(row.tier))],
     ["Location", link(row.location, row.locationRoute)], ["Area", link(row.area, row.areaRoute)],
   ];
   return dossier(row, { parent: peopleTrail.at(-1), intro: labeledProse(row.basicInfo), facts, related: row.related, peers });
@@ -696,7 +755,7 @@ function resolvePage(parts, query) {
   if (world !== "nexara") return notFound();
   if (!section) return overview();
   if (section === "builder" && !id) return builderPage(query);
-  if (section === "lore" && !id) return directory("Lore", "nexara", [...nexaraTrail, ["Lore", base + "/lore"]]);
+  if (section === "lore" && !id) return loreDirectory();
   if (section === "houses" && !id) return houseDirectory();
   if (section === "houses" && id === "factions" && !detail) return factionsPage(sub);
   if (section === "places" && !id) return placesDirectory();

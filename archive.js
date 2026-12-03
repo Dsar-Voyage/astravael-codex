@@ -51,9 +51,10 @@ function plate(record, { contact = false, eager = false, portrait = false, href 
   const title = recordName(record);
   const path = record.portrait || record.image;
   const format = record.slug === "nexara" && path?.includes("-top.webp") ? " panoramic-plate" :
-    speciesKeys.includes(record.slug) ? " species-art-plate" : portrait || record.portrait ? " portrait-plate" : "";
+    speciesKeys.includes(record.slug) ? " species-art-plate" : portrait || record.portrait ? " portrait-plate" :
+      record.plateTitle ? " place-art-plate" : "";
   const visual = '<span class="plate-visual' + format + '">' +
-    (path ? media(path, contact || href ? "" : title, "", eager) : sigilPlate(record.catalogId)) +
+    (path ? media(path, contact || href ? "" : record.plateTitle || title, "", eager) : sigilPlate(record.catalogId)) +
     '<span class="plate-corners" aria-hidden="true"></span>' +
     (visualNote ? '<span class="plate-visual-note mono">' + esc(visualNote) + '</span>' : '') + '</span>';
   if (contact) return visual;
@@ -82,6 +83,13 @@ function folio(title, { path, trail, id, abstract, count } = {}) {
 
 function entryPath(record, parent) {
   const [scope, type] = record.catalogId.split("-");
+  if (record.section === "minor-houses") {
+    return {
+      path: ["AST", "NX", "HSE", "MINOR", record.slug.replace(/^house-/, "").toUpperCase()],
+      trail: [["The Astravael Codex", "#/universe"], ["Nexara", base],
+        ["Houses", base + "/houses"], parent],
+    };
+  }
   const code = record.route.split("?")[0].split("/").pop().toUpperCase();
   return {
     path: ["AST", ...(scope === "NX" ? ["NX"] : []), type, code],
@@ -144,7 +152,7 @@ function headingMarkup(id, title, number) {
     "</span> " + title + "</h2>";
 }
 
-function dossier(record, { parent, intro = "", before = "", timeline = false, houseInk = "", sections = [], facts = [], related = [], peers = [],
+function dossier(record, { parent, intro = "", before = "", timeline, houseInk = "", sections = [], facts = [], related = [], peers = [],
   locate = false, variant = "star", init = () => {} } = {}) {
   const title = recordName(record);
   const region = record.regionInfo;
@@ -152,7 +160,7 @@ function dossier(record, { parent, intro = "", before = "", timeline = false, ho
   const classification = factLedger([
     ["Class", esc(record.classification)],
     ["House", house ? (record.ink ? '<span class="ink-swatch" data-ink="' + esc(record.ink) +
-      '" aria-hidden="true"></span>' : "") + esc(house) : ""],
+      '" aria-hidden="true"></span>' : "") + link(house, record.houseRoute) : ""],
     ["Region", region ? regionLink(region) + " " + catalogTag(region.catalogId) : ""],
     ["Coordinates", region ? '<span class="mono">' + esc(coordinates(region)) + "</span>" : ""],
   ]);
@@ -160,17 +168,18 @@ function dossier(record, { parent, intro = "", before = "", timeline = false, ho
   const headings = [...(record.headings || []), ...sections];
   let number = 0;
   const divider = () => number > 1 ? sigilDivider(variant) : "";
-  const eras = (record.headings || []).filter(item => item.id !== "reading-nexaran-time");
+  const articleHeadings = record.headings || [];
+  const eras = timeline ? articleHeadings.slice(Math.max(0, articleHeadings.findIndex(item => item.id === timeline.start))) : [];
   let eraOpen = false;
   const reading = record.html ? record.html.replace(/<h2 id="([^"]+)">(.+?)<\/h2>/g, (_, id, name) => {
     number++;
-    if (timeline && eras.some(era => era.id === id)) {
+    if (eras.some(era => era.id === id)) {
       const previous = eraOpen ? "</section>" : '<div class="history-timeline">' +
         '<svg class="history-ticks" width="16" height="100%" aria-hidden="true"><defs>' +
         '<pattern id="era-ticks" width="16" height="32" patternUnits="userSpaceOnUse">' +
         '<path d="M0 .5h16M0 8.5h9M0 16.5h12M0 24.5h9"/></pattern></defs>' +
         '<rect width="16" height="100%" fill="url(#era-ticks)"/></svg>';
-      const live = eras.at(-1).id === id;
+      const live = timeline.current === id;
       eraOpen = true;
       return previous + '<section class="history-era"' + (live ? ' data-era-current' : "") + '>' +
         '<span class="era-node" aria-hidden="true"></span>' + headingMarkup(id, name, number) +
@@ -189,7 +198,8 @@ function dossier(record, { parent, intro = "", before = "", timeline = false, ho
       "</span><span>" + esc(title) + "</span></a></li>").join("") + "</ol></nav>" : "";
   const header = folio(title, { ...entryPath(record, parent), id: record.catalogId, abstract: record.summary });
   const apparatus = '<details class="dossier-apparatus" aria-label="Entry reference"><summary>Entry reference</summary>' +
-    '<div class="apparatus-inner">' + (before ? "" : plate(record, { eager: true })) + contents +
+    '<div class="apparatus-inner">' + (before ? "" : plate(record, { eager: true,
+      caption: record.plateTitle || (record.section === "minor-houses" ? "Catalog sigil" : "") })) + contents +
     (ledger ? "<section><h2>Quick Facts</h2>" + ledger + "</section>" : "") +
     (locate ? locator(region) : "") + "</div></details>";
   const notes = '<aside class="marginalia" aria-labelledby="classification-title"><div><h2 id="classification-title">Classification</h2>' +
@@ -307,12 +317,12 @@ function renderLedger(records, view, group, variant, metadata, heading = "h2") {
 
 function ledgerIndex(title, records, config) {
   const { path, trail, group = alphabetical, variant = "star", fields = [], selectors = {}, extra = "",
-    metadata, size = 0, text = () => "" } = config;
-  const sorted = [...records].sort((a, b) => group(a).localeCompare(group(b)) ||
-    recordName(a).localeCompare(recordName(b)));
+    after = "", filterLabel = "Filter " + title.toLowerCase(), metadata, size = 0, text = () => "",
+    compare = (a, b) => group(a).localeCompare(group(b)) || recordName(a).localeCompare(recordName(b)) } = config;
+  const sorted = [...records].sort(compare);
   return page(title, '<div class="shell archive archive-index">' + folio(title, { path, trail, count: records.length }) +
-    extra + filterForm("Filter " + title.toLowerCase(), fields, true) +
-    '<div id="listing"></div></div>', () => filterList(sorted, {
+    extra + filterForm(filterLabel, fields, true) +
+    '<div id="listing"></div>' + after + '</div>', () => filterList(sorted, {
     fields: selectors, size, viewToggle: true,
     text: row => [row.catalogId, recordName(row), row.summary, row.description, row.subtitle, metadata?.(row), text(row)].filter(Boolean).join(" "),
     render: (rows, view) => renderLedger(rows, view, group, variant, metadata),

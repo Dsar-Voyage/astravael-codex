@@ -88,6 +88,12 @@ main article.dossier-reading::before {
   border-top-color: color-mix(in srgb, var(--house-ink) 50%, var(--hairline));
 }
 [data-house-folio] .ledger-row:not(:hover, :focus-visible) { border-top-color: transparent; }
+.house-index-section { margin-block-start: var(--space-xl); }
+.house-index-section h2 { scroll-margin-block-start: var(--scroll-origin); }
+.house-index-section .ledger-group-title { position: static; }
+.house-index-section .record-abstract { max-width: 53ch; white-space: normal; text-wrap: pretty; }
+.plate-visual.place-art-plate { aspect-ratio: 9/16; }
+.place-art-plate img { object-fit: contain; }
 
 @media (min-width: 1120px) {
   .nexara-primary { display: flex; gap: clamp(var(--space-xs), 1vw, var(--space-md)); }
@@ -144,6 +150,7 @@ main article.dossier-reading::before {
 .era-node::after { width: 5px; height: 5px; rotate: 45deg; background: currentColor; }
 .history-era[data-era-passed] .era-node { color: var(--gold); }
 .history-era[data-era-reading] :is(.era-node, .section-number) { color: var(--plasma); }
+.history-timeline:not(:has([data-era-reading])) [data-era-current] .era-node { color: var(--plasma); }
 .history-era .era-current { color: var(--gold); margin-block: var(--space-sm); text-transform: uppercase; }
 @media (prefers-reduced-motion: no-preference) {
   .history-timeline::before, .history-ticks { transition: scale 660ms ease-out; }
